@@ -1,0 +1,16 @@
+{
+  "attackers": 8,
+  "caught": 7,
+  "recall": 0.875,
+  "false_positive_ips": [],
+  "false_positive_rate": 0.0,
+  "missed": {
+    "198.51.100.80": "low_and_slow_brute_force"
+  },
+  "ingest": {
+    "lines": 1903,
+    "parsed": 1902,
+    "skipped": 1,
+    "inserted": 1898
+  }
+}
