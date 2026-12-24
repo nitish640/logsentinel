@@ -14,6 +14,7 @@ warnings.filterwarnings("ignore", message="This pattern is interpreted as a regu
 
 MITRE = {
     "SSH_BRUTE_FORCE": "T1110.001 Password Guessing",
+    "LOW_AND_SLOW_BRUTE_FORCE": "T1110 Brute Force",
     "PASSWORD_SPRAYING": "T1110.003 Password Spraying",
     "SSH_COMPROMISE": "T1078 Valid Accounts",
     "WEB_ATTACK_PAYLOAD": "T1190 Exploit Public-Facing Application",
@@ -62,6 +63,14 @@ def rule_alerts(ev):
         if peak >= 10:
             add(g["ts"].min(), "SSH_BRUTE_FORCE", "high", ip, f"{peak} failed logins in 60s ({len(g)} total)")
         users = max_distinct_users(g, 600)
+        # Low-and-slow brute force: 24h long-horizon counter. Catches
+        # >=20 failures in 24h that never reach the 60s burst threshold
+        # and involve few distinct users (else it is password spraying).
+        day_peak = max_in_window(g["ts"], 24 * 3600)
+        if day_peak >= 20 and peak < 10 and users < 8:
+            add(g["ts"].min(), "LOW_AND_SLOW_BRUTE_FORCE", "medium", ip,
+                f"{day_peak} failed logins in 24h (peak {peak} in 60s, "
+                f"{users} distinct user(s) in 10 min)")
         if users >= 8 and peak < 10:
             add(g["ts"].min(), "PASSWORD_SPRAYING", "high", ip, f"{users} distinct usernames tried within 10 min")
     for _, s in ssh[ssh.outcome == "success"].iterrows():

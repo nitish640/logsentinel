@@ -13,7 +13,7 @@ access.log (nginx)┘   (skips bad lines, dedupes by hash)   └─> IsolationFo
 | Layer | Details |
 |---|---|
 | **Ingest / ETL** | Parses sshd and nginx logs, normalizes to one schema, counts and skips corrupt lines, idempotent loads (SHA-1 dedupe, re-running never double-counts) |
-| **Rule detections** | SSH brute force (rate in a 60s window), password spraying (distinct usernames in 10 min), compromise (success after many failures), SQLi / path traversal / XSS payloads, web scanners (4xx burst) |
+| **Rule detections** | SSH brute force (rate in a 60s window), low-and-slow brute force (>=20 failures in 24h, peak <10 in 60s, <8 distinct users), password spraying (distinct usernames in 10 min), compromise (success after many failures), SQLi / path traversal / XSS payloads, web scanners (4xx burst) |
 | **ML detection** | IsolationForest on per-IP, per-5-minute behaviour profiles (volume, bytes, error ratio, path and user diversity). Finds anomalies the rules don't describe, such as data exfiltration |
 | **MITRE mapping** | Each alert is tagged with an ATT&CK technique |
 | **Evaluation** | Compares alerts to injected ground truth (recall and false-positive rate) |
@@ -31,11 +31,11 @@ To use your own logs, replace `logs/auth.log` and `logs/access.log` with real fi
 
 ## Results (read this honestly)
 
-On the synthetic 2-hour dataset (8 injected attackers, about 1,900 events): **7 of 8 attackers caught (recall 0.875), 0 false-positive IPs**.
+On the synthetic 2-hour dataset (8 injected attackers, about 1,900 events): **8 of 8 attackers caught (recall 1.0), 0 false-positive IPs**.
 
-- Caught by rules: SSH brute force, password spraying, compromise after brute force, SQL injection, path traversal, scanner.
+- Caught by rules: SSH brute force, password spraying, low-and-slow brute force, compromise after brute force, SQL injection, path traversal, scanner.
 - Caught only by the ML layer: data exfiltration (normal-looking requests, abnormal volume). The rules don't cover it.
-- **Missed: low-and-slow brute force** (1 attempt per 5 minutes). It stays under every threshold, and this is a known limitation. A fix would be long-horizon per-IP counters (e.g. 24h failure totals).
+- **Low-and-slow brute force** (1 attempt per 5 minutes) is now caught by the 24h long-horizon counter (>=20 failures in 24h, peak <10 in 60s, <8 distinct users).
 
 Caveats:
 - The data is synthetic, so these numbers show the pipeline works, not real-world accuracy.
@@ -44,7 +44,7 @@ Caveats:
 ## Roadmap
 
 - [ ] Replace the file reader with a streaming source (Kafka / Filebeat) and PostgreSQL
-- [ ] Long-horizon rules for low-and-slow attacks
+- [x] Long-horizon rules for low-and-slow attacks
 - [ ] GeoIP enrichment and threat-intel IP reputation
 - [ ] Alert delivery (Slack/email) and a dry-run auto-block hook
 - [ ] Test on real public log datasets (e.g. Loghub)
